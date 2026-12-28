@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Purge bucket + frame cleat for the simplecore printer (world mm, Printer assembly frame).
 Writes run.json for `rcad run`; that builds the Part Studio and saves bucket-doc.json. splice.py adds it to the printer.
+`mk.py bucket` / `mk.py cleat` write a script that exports that part alone as STEP and STL.
 Both parts print without supports: the bucket upright (open side up), the cleat on its back (rail face down)."""
-import json
+import json,sys
+ONLY=sys.argv[1] if len(sys.argv)>1 else ''   # "bucket" or "cleat": write run-<part>.json that exports just that part (STEP + STL)
 # --- where things are in the printer (measured from the model) ---
 BED_EDGE=382.84      # MIC6 left (+Y) edge
 PIR_FACE=452.1       # inner face of the left lower PIR board (top at z 398)
@@ -28,16 +30,18 @@ ZW=420.0                     # top of the back wall
 WINZ0=399.5                  # window bottom
 WINZ1=PEGZ1+T                # window top: sits on the peg's slope with the wall against the cleat face
 # --- brush pocket on the bed-side rim, front half of the bucket (the purge spot is the rear half, x 183) ---
-BR_L,BR_W,BR_H=42.0,12.0,15.0   # silicone nozzle brush: length (front to back), width, height
+BR_L,BR_W,BR_H=30.0,10.0,5.0    # silicone nozzle brush: length (front to back), width, height. GUESS from Jonas, not measured
+BNAME='Silicone nozzle brush %gx%gx%g'%(BR_L,BR_W,BR_H)
 ENGAGE=1.0                   # bristle tips this far above the nozzle tip
 W=1.6                        # pocket walls
 BKX0=X0+4.0                  # block starts behind the corner fillet
 BX0=BKX0+W                   # pocket, x
 BX1=BX0+BR_L+0.4
-BY0=Y0+W                     # pocket, y (brush centre y 397.3 = firmware X about +2 to +5)
+BY0=Y0+W                     # pocket, y (brush centre y 396.3 = firmware X about +3 to +6)
 BY1=BY0+BR_W+0.4
 BZ=NOZZLE_Z+ENGAGE-BR_H      # pocket floor
-BTOP=394.0                   # top of the pocket walls
+BTOP=BZ+BR_H/2               # top of the pocket walls: holds the lower half of the brush
+assert BTOP<=NOZZLE_Z-1.0, 'pocket walls too close to the nozzle'
 BFLOOR=2.0
 S=[]; add=S.append
 def r(a,b): return {'type':'rect','corner1':[round(a[0],3),round(a[1],3)],'corner2':[round(b[0],3),round(b[1],3)]}
@@ -66,9 +70,16 @@ yo=BY1+W; zb=BZ-BFLOOR
 ex(sketch(pb,'Brush block profile',[{'type':'polyline','closed':True,'points':[[Y0,BTOP],[yo,BTOP],[yo,zb],[Y0+T-0.5,zb-(yo-(Y0+T-0.5))],[Y0,zb-(yo-(Y0+T-0.5))]]}]),'Brush block (underside slopes 45 deg)',BX1+W-BKX0,'add')
 top(BZ,'Brush pocket',[r((BX0,BY0),(BX1,BY1))],'Pocket for the silicone brush',BTOP-BZ+1,'remove')
 add({'tool':'set_variable','args':{'name':'brush_len','expr':str(BR_L)}}); add({'tool':'set_variable','args':{'name':'brush_w','expr':str(BR_W)}}); add({'tool':'set_variable','args':{'name':'brush_h','expr':str(BR_H)}})
+def export_only(part):
+    if part=='bucket':     # to its print frame: footprint corner at 0,0, floor at z 0
+        for axis,dist in enumerate((-X0,-Y0,-ZB)): feat('transform','To print frame %s'%'XYZ'[axis],{'mode':'translate','bodies':[{'kind':'body','body':[BODY,0]}],'direction':{'kind':'axis','axis':axis},'distance':str(dist)})
+    for f in ('step','stl'): add({'tool':'export','args':{'format':f,'path':'purge-%s.%s'%(part,f)}})
+    json.dump(S,open('run-%s.json'%part,'w'),indent=0); sys.exit()
+if ONLY=='bucket': export_only('bucket')
 # the brush itself, for reference (not printed)
-BRUSH=top(BZ,'Brush footprint',[r((BX0+0.2,BY0+0.2),(BX1-0.2,BY1-0.2))],'Silicone brush 42x12x15 (bought)','brush_h','new')
+BRUSH=top(BZ,'Brush footprint',[r((BX0+0.2,BY0+0.2),(BX1-0.2,BY1-0.2))],BNAME+' (bought)','brush_h','new')
 # cleat
+if ONLY=='cleat': S[:]=[{'tool':'new_document','args':{}}]; n[0]=0
 CLEAT=top(ZC0,'Cleat footprint',[r((X0,YC),(X1,RAIL_FACE))],'Cleat',ZC1-ZC0,'new')
 for i,px in enumerate(PEGX):
     pr=plane('Right',px-PEGW/2,'Peg %d side'%(i+1))  # Right plane: sketch x = world y, y = world z
@@ -76,8 +87,9 @@ for i,px in enumerate(PEGX):
 pf=plane('Front',-YC,'Cleat front face')
 ex(sketch(pf,'Screw holes',[{'type':'circle','center':[kx,ZS],'radius':2.75} for kx in KX]),'M5 clearance holes',RAIL_FACE-YC+1,'remove',opp=True)
 ex(sketch(pf,'Counterbores',[{'type':'circle','center':[kx,ZS],'radius':5.0} for kx in KX]),'Counterbores for M5 button heads',3.0,'remove',opp=True)
+if ONLY=='cleat': export_only('cleat')
 add({'tool':'set_part','args':{'body':[BODY,0],'name':'Purge bucket','color':[232,120,32]}})
-add({'tool':'set_part','args':{'body':[BRUSH,0],'name':'Silicone nozzle brush 42x12x15','color':[200,60,50]}})
+add({'tool':'set_part','args':{'body':[BRUSH,0],'name':BNAME,'color':[200,60,50]}})
 add({'tool':'set_part','args':{'body':[CLEAT,0],'name':'Purge bucket cleat','color':[40,40,44]}})
 add({'tool':'describe','args':{}})
 add({'tool':'render','args':{'path':'bucket.png','width':1200,'height':900,'direction':[-1,-0.8,0.7]}})
@@ -85,4 +97,4 @@ add({'tool':'render','args':{'path':'bucket-back.png','width':1200,'height':900,
 add({'tool':'export','args':{'format':'step','path':'purge-bucket-and-cleat.step'}})
 add({'tool':'save_document','args':{'path':'bucket-doc.json'}})
 json.dump(S,open('run.json','w'),indent=0)
-json.dump({'bucket':[BODY,0],'brush':[BRUSH,0],'cleat':[CLEAT,0]},open('bodies.json','w'))
+json.dump({'bucket':[BODY,0],'brush':[BRUSH,0],'cleat':[CLEAT,0],'brush_name':BNAME},open('bodies.json','w'))
