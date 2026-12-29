@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Add the Purge bucket studio (bucket-doc.json from mk.py) to the printer documents given as arguments:
-a Part Studio, an assembly with the bucket and the cleat, and one instance of that assembly in Printer.
+a Part Studio, an assembly with the bucket, the mount and the parts on it, and one instance of that assembly in Printer.
 A document that already has the studio gets it updated in place; nothing else in it changes (the Purge bucket assembly is rebuilt)."""
 import json,sys,copy
 B=json.load(open('bucket-doc.json')); bodies=json.load(open('bodies.json'))
 st=copy.deepcopy(B['studios'][0]); st['name']='Purge bucket'
 I=lambda: {"r":[1.0,0,0,0,1.0,0,0,0,1.0],"t":[0.0,0.0,0.0]}
 def instances(si):
-    parts=(('bucket','Purge bucket'),('cleat','Purge bucket cleat'),('brush',bodies['brush_name']),('holder','Purge brush holder'),('arm','Purge tray arm'),('tray','Purge drop tray'))
+    parts=(('bucket','Purge bucket'),('mount','Purge station mount'),('brush',bodies['brush_name']),('holder','Purge brush holder'),('arm','Purge tray arm'),('tray','Purge drop tray'))
     return [{"id":i+1,"name":nm+" <1>","studio":si,"body":bodies[k],"pose":I(),"fixed":True,"hidden":False} for i,(k,nm) in enumerate(parts)]
 for src in sys.argv[1:]:
     d=json.load(open(src))
