@@ -3,10 +3,10 @@
 carries the height-adjustable brush holder and the drop tray that the toolhead holds up. The bucket is separate: it
 hangs below them on two pegs of the mount and comes out without touching the brush or the tray. Writes run.json for
 `rcad run`; that builds the Part Studio and saves bucket-doc.json. splice.py adds it to the printer.
-`mk.py bucket|mount|holder|arm|tray` writes run-<part>.json, which exports that part alone as STEP and STL in its print
+`mk.py bucket|mount|holder|arm|tray|wiper` writes run-<part>.json, which exports that part alone as STEP and STL in its print
 orientation, no supports. linkage.py simulates the tray's lever and taking the bucket out."""
 import json,math,sys
-ONLY=sys.argv[1] if len(sys.argv)>1 else ''   # bucket, mount, holder, arm or tray: export just that part
+ONLY=sys.argv[1] if len(sys.argv)>1 else ''   # bucket, mount, holder, arm, tray or wiper: export just that part
 # --- where things are in the printer (measured from the model) ---
 BED_EDGE=382.84      # MIC6 left (+Y) edge
 PIR_FACE=452.1       # inner face of the left lower PIR board (top at z 398)
@@ -80,10 +80,27 @@ LEGZ=404.0                   # bottom of the leg
 TABY0,TABY1=LEGY1+0.1,LEGY1+4.7  # tray's tab, behind the leg, with nut channels like the brush holder
 TUP,TDOWN=2.0,3.0            # tray height adjustment
 TSZ=407.0; TSX=(174.5,185.5) # tab screws
-NUTC=(175.0,186.0); NUTY=396.5   # two M6 nuts as ballast, in the underside; the tape wraps round the front edge and holds them
+NUTC=(175.0,186.0); NUTY=395.3   # two M6 nuts as ballast, in the underside; the tape wraps round the front edge and holds them
 CK=((164.0,168.0),(206.0,210.0)) # hinge cheeks on the back wall
 AX0,AX1=168.4,205.6          # arm, between the cheeks
 KNOCK=399.5                  # the rear cheek runs forward as a wall up to here: it knocks the blob off the nozzle
+# --- cup in the tray (Jonas, 2026-12-29, after Bambu): the filament piles up in it, well below the nozzle ---
+CUPX=182.8                   # middle of the cup = the purge spot as jogged to (firmware Y185.7)
+CUPD=4.5                     # floor this far below the walls' tops: about 8 under the nozzle at X1
+CW0,CW1=7.0,8.6              # half width of the floor, at the hinge end and at the open bed side: it widens so the blob slides out
+CFL=1.2                      # the side walls lean out this much over their height
+CY1=409.0                    # inner face of the wall on the hinge side; the bed side is open
+CX0,CX1=CUPX-11.2,CUPX+11.2  # outside of the cup's walls
+TF=TT-CUPD                   # cup floor
+# --- silicone wiper: a strip clamped to the bed-side end of the knock-off wall. The nozzle runs over it on its way back ---
+STRIP_T=2.0                  # sheet thickness
+STRIP_UP=0.5                 # top edge this far above the nozzle tip. Push the strip up or down before tightening
+WY0,WY1=393.7,407.7          # strip and clamp, y. The nozzle passes at y 398 to 399
+WZ0=386.0                    # clamp underside
+SZ0=391.6                    # bottom of the strip, above the screws' heads
+WSZ=388.8                    # screw height
+WSY=(396.7,404.7)            # M3x8 screws into 2.5 mm holes in the wall
+CLT=3.6                      # clamp thickness behind the strip
 S=[]; add=S.append
 def poly(pts): return {'type':'polyline','closed':True,'points':[[round(a,3),round(b,3)] for a,b in pts]}
 def r(a,b): return {'type':'rect','corner1':[round(a[0],3),round(a[1],3)],'corner2':[round(b[0],3),round(b[1],3)]}
@@ -135,12 +152,13 @@ def move(body,steps):
     for m in steps: feat('transform','To print orientation',dict({'bodies':[{'kind':'body','body':[body,0]}]},**m))
 def T3(dx,dy,dz): return [{'mode':'translate','direction':{'kind':'axis','axis':a},'distance':str(round(d,3))} for a,d in enumerate((dx,dy,dz)) if d]
 def export_only(part,steps):
-    move({'bucket':BODY,'holder':HOLDER,'arm':ARM,'tray':TRAY,'mount':MOUNT}[part],steps)
-    for k,b in (('bucket',BODY),('holder',HOLDER),('arm',ARM),('tray',TRAY),('brush',BRUSH),('mount',MOUNT)):
+    move({'bucket':BODY,'holder':HOLDER,'arm':ARM,'tray':TRAY,'mount':MOUNT,'wiper':CLAMP}[part],steps)
+    for k,b in (('bucket',BODY),('holder',HOLDER),('arm',ARM),('tray',TRAY),('brush',BRUSH),('mount',MOUNT),('wiper',CLAMP),('strip',STRIP)):
         if k!=part: feat('deleteBody','Drop '+k,{'bodies':[{'kind':'body','body':[b,0]}]})
     add({'tool':'printability','args':{}})
     for f in ('step','stl'): add({'tool':'export','args':{'format':f,'path':'purge-%s.%s'%(part,f)}})
     json.dump(S,open('run-%s.json'%part,'w'),indent=0); sys.exit()
+ex(sketch(plane('Right',CK[1][0]-0.5,'Knock-off wall face'),'Wiper screw holes',[{'type':'circle','center':[y,WSZ],'radius':1.25} for y in WSY]),'2.5 mm holes, the wiper clamp screws cut their own thread',CK[1][1]-CK[1][0]+1,'remove')
 HOLDER=ex(sketch(plane('Right',HX0,'Brush holder side'),'Brush holder profile',[poly([(Y0,TB),(YT1,TB),(YT1,HB-2),(YT1+2,HB),(BY1+W,HB),(BY1+W,BTOP),(Y0,BTOP)])]),'Brush holder',HX1-HX0,'new')
 ex(sketch(plane('Front',-Y0+1,'In front of the tongue'),'Height slots',[r((x-1.7,SCZ-UP-1.7),(x+1.7,SCZ+DOWN+1.7)) for x in HSX]),'Slots for the brush height',YT1-Y0+1.05,'remove',opp=True)
 top(BZ,'Brush pocket',[r((BX0,BY0),(BX1,BY1))],'Pocket for the silicone brush',POCKET+1,'remove')
@@ -157,30 +175,43 @@ top(HZ+3.9,'Nose ramps',[poly([(195.4-REACH,F),(199,F),(195.4-REACH,HY+3.1)]),po
 ex(sketch(plane('Right',AX0-0.2,'Barrel end'),'Hinge bore',[{'type':'circle','center':[HY,HZ],'radius':1.75}]),'Hinge bore',AX1-AX0+0.4,'remove')      # stays in the gaps, off the cheeks
 for x in TSX: csk(x,TSZ,LEGY0,LEGY1-LEGY0)
 def hexa(x,z,af): return poly([(x+af/2*u,z+af/math.sqrt(3)*v) for u,v in ((1,.5),(0,1),(-1,.5),(-1,-.5),(0,-1),(1,-.5))])
-# tray
-TRAY=ex(sketch(plane('Right',TX0,'Tray side'),'Tray profile',[poly([(TY0,TT),(TABY0,TT),(TABY0,TSZ+TDOWN+3.4),(TABY1,TSZ+TDOWN+3.4),(TABY1,TT-3),(405,TT-3),(403.6,TT-6.4),(390,TT-6.4),(TY0,TT-3)])]),'Drop tray',TX1-TX0,'new')
+# tray: a cup on a slab with a flat underside, and a tab up to the arm
+TRAY=ex(sketch(plane('Right',TX0,'Tray side'),'Tray profile',[poly([(TY0,TF),(CY1+1.6,TF),(CY1+1.6,TF-4.4),(TABY0-6.5,TF-4.4),(TABY0-0.1,TF+2),(TABY0,TSZ+TDOWN+3.4),(TABY1,TSZ+TDOWN+3.4),(TABY1,TF+1.5),(TABY1-7.9,TF-6.4),(TY0,TF-6.4)])]),'Drop tray',CX1-TX0,'new')
+top(TF-0.5,'Cup walls',[r((CX0,TY0),(CX1,CY1+1.6))],'Cup walls',CUPD+0.5,'add')
+ex(sketch(plane('Front',-CY1,'Inside of the hinge-side wall'),'Cup section',[poly([(CUPX-CW0,TF),(CUPX+CW0,TF),(CUPX+CW0+CFL,TT+0.01),(CUPX+CW0+CFL,TT+2),(CUPX-CW0-CFL,TT+2),(CUPX-CW0-CFL,TT+0.01)])]),'Inside of the cup',CY1-TY0+1,'remove')
+top(TF,'Cup opening',[poly([(CUPX-CW0,CY1),(CUPX+CW0,CY1),(CUPX+CW1,TY0-1),(CUPX-CW1,TY0-1)])],'Cup widens toward the bed',CUPD+1,'remove')
 tb=plane('Front',-TABY1,'Tab back face')
 ex(sketch(tb,'Tab slots',[r((x-1.7,TSZ-TUP-1.7),(x+1.7,TSZ+TDOWN+1.7)) for x in TSX]),'Slots for the tray height',TABY1-TABY0+0.05,'remove')
 ex(sketch(tb,'Tab nut channels',[r((x-NUTW/2,TT),(x+NUTW/2,TSZ+TDOWN+4)) for x in TSX]),'M3 nut channels',2.6,'remove')
-top(TT-7,'Ballast pockets',[hexa(x,NUTY,10.1) for x in NUTC],'Pockets for two M6 nuts, from below',7-1.2,'remove')
+top(TF-7,'Ballast pockets',[hexa(x,NUTY,10.1) for x in NUTC],'Pockets for two M6 nuts, from below',7-1.2,'remove')
+# wiper clamp, and the silicone strip (for reference, not printed)
+WX=CK[1][0]                  # wall face the clamp sits on
+CLAMP=top(WZ0,'Wiper clamp footprint',[r((WX-STRIP_T-CLT,WY0),(WX,WY1))],'Purge wiper clamp',KNOCK-WZ0,'new')
+top(SZ0,'Strip seat',[r((WX-STRIP_T+0.3,WY0-1),(WX+1,WY1+1))],'Seat for the strip, 0.3 shallower than it so it gets squeezed',KNOCK-SZ0+1,'remove')
+ex(sketch(plane('Front',-WY1-1,'Clamp end'),'Slope',[poly([(WX-STRIP_T-CLT-1,KNOCK-3.6),(WX-STRIP_T-CLT-1,KNOCK+1),(WX-STRIP_T-CLT+3.6,KNOCK+1)])]),'Sloped top, so nothing sits on it',WY1-WY0+2,'remove')
+ex(sketch(plane('Right',WX-STRIP_T-CLT-1,'Clamp face'),'Clamp screw holes',[{'type':'circle','center':[y,WSZ],'radius':1.7} for y in WSY]),'M3 clearance holes',STRIP_T+CLT+2,'remove')
+STRIP=top(SZ0,'Strip footprint',[r((WX-STRIP_T,WY0),(WX,WY1))],'Silicone wiper strip',NOZZLE_Z+STRIP_UP-SZ0,'new')
 # the brush itself, for reference (not printed)
 BRUSH=top(BZ,'Brush footprint',[r((BX0+0.2,BY0+0.2),(BX1-0.2,BY1-0.2))],BNAME+' (bought)','brush_h','new')
-# print orientations: bucket and mount on floor / rail face, the others standing on their front end
+# print orientations: bucket and mount on floor / rail face, the tray on its flat underside, the others standing on their front end
 if ONLY=='bucket': export_only('bucket',T3(-X0,-Y0,-ZB))
 if ONLY=='mount': export_only('mount',[{'mode':'rotate','axis':{'kind':'axis','axis':0},'angle':'-90'}]+T3(-X0,-BMZ0,RAIL_FACE))
 if ONLY=='holder': export_only('holder',[{'mode':'rotate','axis':{'kind':'axis','axis':1},'angle':'-90'}]+T3(BTOP,-Y0,-HX0))
 if ONLY=='arm': export_only('arm',[{'mode':'rotate','axis':{'kind':'axis','axis':1},'angle':'-90'}]+T3(HZ+10.5,-HY+4,-AX0))
-if ONLY=='tray': export_only('tray',[{'mode':'rotate','axis':{'kind':'axis','axis':1},'angle':'-90'}]+T3(TSZ+TDOWN+3.4,-TY0,-TX0))
+if ONLY=='tray': export_only('tray',T3(-TX0,-TY0,6.4-TF))
+if ONLY=='wiper': export_only('wiper',[{'mode':'rotate','axis':{'kind':'axis','axis':1},'angle':'-90'}]+T3(KNOCK,-WY0,-(WX-STRIP_T-CLT)))
 add({'tool':'set_part','args':{'body':[BODY,0],'name':'Purge bucket','color':[232,120,32]}})
 add({'tool':'set_part','args':{'body':[HOLDER,0],'name':'Purge brush holder','color':[60,120,190]}})
 add({'tool':'set_part','args':{'body':[ARM,0],'name':'Purge tray arm','color':[70,150,90]}})
 add({'tool':'set_part','args':{'body':[TRAY,0],'name':'Purge drop tray','color':[60,120,190]}})
 add({'tool':'set_part','args':{'body':[BRUSH,0],'name':BNAME,'color':[200,60,50]}})
 add({'tool':'set_part','args':{'body':[MOUNT,0],'name':'Purge station mount','color':[150,150,158]}})
+add({'tool':'set_part','args':{'body':[CLAMP,0],'name':'Purge wiper clamp','color':[70,150,90]}})
+add({'tool':'set_part','args':{'body':[STRIP,0],'name':'Silicone wiper strip (cut from sheet)','color':[200,60,50]}})
 add({'tool':'describe','args':{}})
 add({'tool':'render','args':{'path':'bucket.png','width':1200,'height':900,'direction':[-1,-0.8,0.7]}})
 add({'tool':'render','args':{'path':'bucket-back.png','width':1200,'height':900,'direction':[0.6,1,0.6]}})
 add({'tool':'export','args':{'format':'step','path':'purge-all.step'}})
 add({'tool':'save_document','args':{'path':'bucket-doc.json'}})
 json.dump(S,open('run.json','w'),indent=0)
-json.dump({'bucket':[BODY,0],'brush':[BRUSH,0],'mount':[MOUNT,0],'holder':[HOLDER,0],'arm':[ARM,0],'tray':[TRAY,0],'brush_name':BNAME},open('bodies.json','w'))
+json.dump({'bucket':[BODY,0],'brush':[BRUSH,0],'mount':[MOUNT,0],'holder':[HOLDER,0],'arm':[ARM,0],'tray':[TRAY,0],'wiper':[CLAMP,0],'strip':[STRIP,0],'brush_name':BNAME},open('bodies.json','w'))

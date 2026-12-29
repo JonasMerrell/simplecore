@@ -7,7 +7,7 @@ B=json.load(open('bucket-doc.json')); bodies=json.load(open('bodies.json'))
 st=copy.deepcopy(B['studios'][0]); st['name']='Purge bucket'
 I=lambda: {"r":[1.0,0,0,0,1.0,0,0,0,1.0],"t":[0.0,0.0,0.0]}
 def instances(si):
-    parts=(('bucket','Purge bucket'),('mount','Purge station mount'),('brush',bodies['brush_name']),('holder','Purge brush holder'),('arm','Purge tray arm'),('tray','Purge drop tray'))
+    parts=(('bucket','Purge bucket'),('mount','Purge station mount'),('brush',bodies['brush_name']),('holder','Purge brush holder'),('arm','Purge tray arm'),('tray','Purge drop tray'),('wiper','Purge wiper clamp'),('strip','Silicone wiper strip'))
     return [{"id":i+1,"name":nm+" <1>","studio":si,"body":bodies[k],"pose":I(),"fixed":True,"hidden":False} for i,(k,nm) in enumerate(parts)]
 for src in sys.argv[1:]:
     d=json.load(open(src))
