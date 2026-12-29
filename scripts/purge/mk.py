@@ -26,7 +26,7 @@ PEGZ0,PEGZ1=403.0,411.0      # peg underside, and top where it meets the plate; 
 X0,X1=97.5,223.5             # along the gap, front to back. The front-left Z idler mount ends at x 95.1
 Y0=389.5                     # bed-side wall (6.7 off the bed edge)
 Y1=YC
-ZB,ZR=215.0,366.0            # underside, rim. Underside is above the bed's top at the END_PRINT height (z 186.8)
+ZB,ZR=215.0,360.0            # underside, rim. Underside is above the bed's top at the END_PRINT height (z 186.8)
 T=2.4                        # walls and floor
 ZW=422.7                     # top of the hanging tabs and the hinge cheeks
 TAB=((X0,109.5),(211.5,X1))  # tabs that reach up to the pegs, past the ends of the station
@@ -78,19 +78,20 @@ TT=NOZZLE_Z-0.6              # tray top when fully up
 LEGY0,LEGY1=HY-3.1,HY+1.3    # arm's leg; its front must stay behind the Beacon mount's reach (y 421 at X0)
 LEGZ=404.0                   # bottom of the leg
 TABY0,TABY1=LEGY1+0.1,LEGY1+4.7  # tray's tab, behind the leg, with nut channels like the brush holder
-TUP,TDOWN=2.0,3.0            # tray height adjustment
+TUP,TDOWN=1.0,3.0            # tray height adjustment
 TSZ=407.0; TSX=(174.5,185.5) # tab screws
-NUTC=(175.0,186.0); NUTY=395.3   # two M6 nuts as ballast, in the underside; the tape wraps round the front edge and holds them
+NUTC=(175.0,186.0); NUTY=396.8   # two M6 nuts as ballast, in the underside; the tape wraps round the front edge and holds them
 CK=((164.0,168.0),(206.0,210.0)) # hinge cheeks on the back wall
 AX0,AX1=168.4,205.6          # arm, between the cheeks
 KNOCK=399.5                  # the rear cheek runs forward as a wall up to here: it knocks the blob off the nozzle
-# --- cup in the tray (Jonas, 2026-12-29, after Bambu): the filament piles up in it, well below the nozzle ---
+# --- cup in the tray (Jonas, 2026-12-29, after Bambu): the filament piles up in it, well below the nozzle. X stands
+# still while purging; the tray only tips to drop the blob ---
 CUPX=182.8                   # middle of the cup = the purge spot as jogged to (firmware Y185.7)
-CUPD=4.5                     # floor this far below the walls' tops: about 8 under the nozzle at X1
-CW0,CW1=7.0,8.6              # half width of the floor, at the hinge end and at the open bed side: it widens so the blob slides out
-CFL=1.2                      # the side walls lean out this much over their height
+CUPD=11.5                    # floor this far below the walls' tops: 15 under the nozzle at X1, about what Bambu's P1 has
+CW0,CW1=10.8,11.9              # half width of the floor, at the hinge end and at the open bed side: it widens so the blob slides out
+CFL=0.6                      # the side walls lean out this much over their height
 CY1=409.0                    # inner face of the wall on the hinge side; the bed side is open
-CX0,CX1=CUPX-11.2,CUPX+11.2  # outside of the cup's walls
+CX0,CX1=CUPX-13.7,CUPX+13.7  # outside of the cup's walls
 TF=TT-CUPD                   # cup floor
 # --- silicone wiper: a strip clamped to the bed-side end of the knock-off wall. The nozzle runs over it on its way back ---
 STRIP_T=2.0                  # sheet thickness
@@ -176,7 +177,8 @@ ex(sketch(plane('Right',AX0-0.2,'Barrel end'),'Hinge bore',[{'type':'circle','ce
 for x in TSX: csk(x,TSZ,LEGY0,LEGY1-LEGY0)
 def hexa(x,z,af): return poly([(x+af/2*u,z+af/math.sqrt(3)*v) for u,v in ((1,.5),(0,1),(-1,.5),(-1,-.5),(0,-1),(1,-.5))])
 # tray: a cup on a slab with a flat underside, and a tab up to the arm
-TRAY=ex(sketch(plane('Right',TX0,'Tray side'),'Tray profile',[poly([(TY0,TF),(CY1+1.6,TF),(CY1+1.6,TF-4.4),(TABY0-6.5,TF-4.4),(TABY0-0.1,TF+2),(TABY0,TSZ+TDOWN+3.4),(TABY1,TSZ+TDOWN+3.4),(TABY1,TF+1.5),(TABY1-7.9,TF-6.4),(TY0,TF-6.4)])]),'Drop tray',CX1-TX0,'new')
+ZT=TF-6.4                    # underside
+TRAY=ex(sketch(plane('Right',TX0,'Tray side'),'Tray profile',[poly([(TY0,TF),(CY1+1.6,TF),(CY1+1.6,ZT+3.4),(CY1+4,ZT+3.4),(TABY0,ZT+3.4+TABY0-CY1-4),(TABY0,TSZ+TDOWN+3.4),(TABY1,TSZ+TDOWN+3.4),(TABY1,ZT+TABY1-CY1-4),(CY1+4,ZT),(TY0+2.5,ZT),(TY0,ZT+2.5)])]),'Drop tray',CX1-TX0,'new')
 top(TF-0.5,'Cup walls',[r((CX0,TY0),(CX1,CY1+1.6))],'Cup walls',CUPD+0.5,'add')
 ex(sketch(plane('Front',-CY1,'Inside of the hinge-side wall'),'Cup section',[poly([(CUPX-CW0,TF),(CUPX+CW0,TF),(CUPX+CW0+CFL,TT+0.01),(CUPX+CW0+CFL,TT+2),(CUPX-CW0-CFL,TT+2),(CUPX-CW0-CFL,TT+0.01)])]),'Inside of the cup',CY1-TY0+1,'remove')
 top(TF,'Cup opening',[poly([(CUPX-CW0,CY1),(CUPX+CW0,CY1),(CUPX+CW1,TY0-1),(CUPX-CW1,TY0-1)])],'Cup widens toward the bed',CUPD+1,'remove')

@@ -45,7 +45,7 @@ for X in (0,.2,.4,.6,.8,1,1.2,1.4,1.6,1.8,2,3,4,5,6,7,8):
     a=angle(X,PX); t=rot(T[min(XS,key=lambda x:abs(x-PX))],a if a is not None else 0)
     c=t.intersection(box(NY0-X-.05,300,NY0-X+.05,440)); print('  X%.1f'%X,'BLOCKED' if a is None else 'angle %.1f gap %s'%(a,'%.1f'%(NZ-c.bounds[3]) if not c.is_empty else 'open'))
 # hanging angle: where the centre of mass is right below the hinge (ABS, plus two M6 nuts of 2.5 g)
-m=[(trimesh.load(f'{D}/{n}.stl')) for n in ('arm','tray')]; W=[(abs(q.volume)*1.04e-3,*q.center_mass[1:]) for q in m]+[(5.0,395.3,393.0)]
+m=[(trimesh.load(f'{D}/{n}.stl')) for n in ('arm','tray')]; W=[(abs(q.volume)*1.04e-3,*q.center_mass[1:]) for q in m]+[(5.0,396.8,386.0)]
 M=sum(w[0] for w in W); cy=sum(w[0]*w[1] for w in W)/M-HY; cz=sum(w[0]*w[2] for w in W)/M-HZ
 print('mass %.1f g, hangs at %.0f deg'%(M,math.degrees(math.atan2(-cy,-cz))))
 for X in (0,2,4):
