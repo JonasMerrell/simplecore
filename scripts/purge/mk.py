@@ -31,7 +31,7 @@ ZW=422.7                     # top of the back wall
 WINZ0=399.5                  # window bottom
 WINZ1=PEGZ1+T                # window top: sits on the peg's slope with the wall against the cleat face
 # --- brush holder: slides on the inside of the bed-side wall, two M3 screws ---
-UP,DOWN=1.5,4.5              # how far each can slide up and down from the drawn height
+UP,DOWN=1.2,4.5              # how far each can slide up and down from the drawn height
 SCZ=380.0                    # screw height (holes in the bucket wall, countersunk on the bed side so nothing sticks out)
 YT0=Y0+T+0.1                 # tongue against the wall's inner face
 WEB=2.0                      # tongue thickness under the nut
@@ -39,23 +39,26 @@ YT1=YT0+WEB+2.6              # tongue inner face: the M3 nut sits in a channel i
 NUTW=5.7                     # nut channel width (M3 nut 5.5 across flats)
 TB=373.0                     # bottom of the tongues
 # --- brush holder, front half of the bucket ---
-BR_L,BR_W,BR_H=30.0,10.0,5.0    # silicone nozzle brush: length (front to back), width, height. GUESS from Jonas, not measured
+BR_L,BR_W,BR_H=37.0,8.0,4.2     # silicone nozzle brush: length (front to back), width, height, as measured by Jonas 2026-12-29
 BNAME='Silicone nozzle brush %gx%gx%g'%(BR_L,BR_W,BR_H)
 ENGAGE=1.0                   # bristle tips this far above the nozzle tip
 W=1.6                        # pocket walls
-POCKET=2.0                   # pocket depth
+POCKET=1.5                   # pocket depth
 HX0=X0+4.0                   # holder starts behind the corner fillet
 BX0=HX0+W                    # pocket, x
 BX1=BX0+BR_L+0.4
 HX1=BX1+W
-BY0=Y0+W                     # pocket, y (brush centre y 396.3 = firmware X about +3 to +6)
+BYC=396.3                    # brush centre line, y = firmware X5.7
+BY0=BYC-BR_W/2-0.2           # pocket, y
 BY1=BY0+BR_W+0.4
 BZ=NOZZLE_Z+ENGAGE-BR_H      # pocket floor
 BTOP=BZ+POCKET               # top of the pocket walls
 HB=BZ-2.0                    # underside of the holder's head, over the bucket's rim
+TX0MIN=163.0                 # the tray's hinge cheeks start at x 164
 assert BTOP+UP<=NOZZLE_Z-0.5, 'raised pocket walls too close to the nozzle'
+assert BY0-Y0>=1.2 and HX1<=TX0MIN, 'brush too wide or too long'
 assert HB-DOWN>=ZR+0.5, 'lowered holder would sit on the rim'
-HSX=(HX0+7.0,HX1-7.0)        # holder screws, x
+HSX=(121.0,140.6)            # holder screws, x: fixed, so another brush length changes only the holder
 # --- drop tray: filament piles up on it under the nozzle. It hangs open on its hinge; the left edge of the toolhead's
 # fan plate pushes the nose of its lever and lifts it, only in the last 7 mm of X travel. See linkage.py. ---
 NY0=402.0                    # nozzle y at the X hard stop (firmware X0)
@@ -127,7 +130,7 @@ def slider(name,x0,x1,prof,screws):
     z0,z1=SCZ-UP,SCZ+DOWN     # screw travel in the part's own (drawn) position
     pn=plane('Front',-YT1,name+' tongue inner face')
     # the slot goes through the web, the channel stops at it
-    ex(sketch(pn,name+' slots',[r((x-1.7,z0-1.7),(x+1.7,z1+1.7)) for x in screws]),name+' screw slots',YT1-YT0+1,'remove')
+    ex(sketch(pn,name+' slots',[r((x-1.7,z0-1.7),(x+1.7,z1+1.7)) for x in screws]),name+' screw slots',YT1-YT0+0.05,'remove')     # ends in the 0.1 gap, so it doesn't cut the bucket wall
     ex(sketch(pn,name+' nut channels',[r((x-NUTW/2,z0-3.3),(x+NUTW/2,z1+3.3)) for x in screws]),name+' nut channels',YT1-YT0-WEB,'remove')
     return b
 CH=SCZ+DOWN+3.3               # top of the nut channels; the heads' gussets start above
@@ -143,7 +146,7 @@ ex(sketch(xs,'Lever profile',[hp(STEM)]),'Lever',AX1-AX0,'add')
 ex(sketch(plane('Right',195.5-REACH,'Nose side'),'Nose profile',[hp([(-.5-REACH,4.8),(6.5,4.8),(6.5,7.5),(3.5,10.2),(.5-REACH,10.5),(-.5-REACH,9.5)])]),'Nose',14+REACH,'add')
 F=HY-0.6-REACH
 top(HZ+3.9,'Nose ramps',[poly([(195.4-REACH,F),(199,F),(195.4-REACH,HY+3.1)]),poly([(203,F),(210,F),(210,HY+6.4)]),poly([(AX0-1,HY+2.9),(172,HY+2.9),(AX0-1,HY+6.5)])],'45 deg ramps, so passing sideways just pushes the lever',8,'remove')
-ex(sketch(plane('Right',AX0-1,'Barrel end'),'Hinge bore',[{'type':'circle','center':[HY,HZ],'radius':1.75}]),'Hinge bore',AX1-AX0+2,'remove')
+ex(sketch(plane('Right',AX0-0.2,'Barrel end'),'Hinge bore',[{'type':'circle','center':[HY,HZ],'radius':1.75}]),'Hinge bore',AX1-AX0+0.4,'remove')      # stays in the gaps, off the cheeks
 for x in TSX: csk(x,TSZ,LEGY0,LEGY1-LEGY0)
 def hexa(x,z,af): return poly([(x+af/2*u,z+af/math.sqrt(3)*v) for u,v in ((1,.5),(0,1),(-1,.5),(-1,-.5),(0,-1),(1,-.5))])
 # tray
