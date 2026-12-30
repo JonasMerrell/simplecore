@@ -28,6 +28,8 @@ Y0=389.5                     # bed-side wall (6.7 off the bed edge)
 Y1=YC
 ZB,ZR=215.0,360.0            # underside, rim. Underside is above the bed's top at the END_PRINT height (z 186.8)
 T=2.4                        # walls and floor
+RIM=NOZZLE_Z-3.0             # top of the end walls and most of the bed-side wall (Jonas, 2026-12-30: as high as it goes, to
+                             # catch more). ZR is only the back wall, which slides out under the brush holder and the tray
 ZW=422.7                     # top of the hanging tabs and the hinge cheeks
 TAB=((X0,109.5),(211.5,X1))  # tabs that reach up to the pegs, past the ends of the station
 TABT=4.0                     # tab thickness
@@ -84,6 +86,9 @@ NUTC=(175.0,186.0); NUTY=396.8   # two M6 nuts as ballast, in the underside; the
 CK=((164.0,168.0),(206.0,210.0)) # hinge cheeks on the back wall
 AX0,AX1=168.4,205.6          # arm, between the cheeks
 KNOCK=399.5                  # the rear cheek runs forward as a wall up to here: it knocks the blob off the nozzle
+FGAP=1.5                     # the bed-side wall steps down this far beside the brush holder and the tray
+FHOLD=TB-DOWN-3-1.0          # its height under the brush holder at its lowest, with 3 of lift to take the bucket out
+FTRAY=377.0                  # its height in front of the tray, which swings back and down from there
 # --- cup in the tray (Jonas, 2026-12-29, after Bambu): the filament piles up in it, well below the nozzle. X stands
 # still while purging; the tray only tips to drop the blob ---
 CUPX=182.8                   # middle of the cup = the purge spot as jogged to (firmware Y185.7)
@@ -122,16 +127,19 @@ def csk(x,z,y,t):
     c=sketch(plane('Right',x,'Screw plane'),'Screw profile',[poly([(y-0.5,z),(y-0.5,z+3.3),(y+0.2,z+3.3),(y+1.7,z+1.7),(y+t+0.5,z+1.7),(y+t+0.5,z)])])
     feat('revolve','Countersunk M3 hole',{'profiles':[{'sketch':c}],'axis':{'kind':'sketch_curve','sketch':c,'curve':12},'angle':'360','op':'remove'})
 # bucket
-BODY=top(ZB,'Bucket footprint',[r((X0,Y0),(X1,Y1))],'Bucket body','bucket_depth','new')
-top(ZB+T,'Cavity',[r((X0+T,Y0+T),(X1-T,Y1-T))],'Cavity',ZR-ZB-T,'remove')
+BODY=top(ZB,'Bucket footprint',[r((X0,Y0),(X1,Y1))],'Bucket body',RIM-ZB,'new')
+top(ZB+T,'Cavity',[r((X0+T,Y0+T),(X1-T,Y1-T))],'Cavity',RIM-ZB-T,'remove')
 feat('fillet','Outer corners',{'edges':[{'kind':'edge','point':[X0,Y0,(ZB+ZR)/2]},{'kind':'edge','point':[X1,Y0,(ZB+ZR)/2]}],'radius':'4'})
+top(ZR,'Back wall above the rim',[r((X0+T,Y1-T-1),(X1-T,Y1+1))],'Low back wall',RIM-ZR+1,'remove')
+top(FHOLD,'Under the brush holder',[r((HX0-FGAP,Y0-1),(HX1+FGAP,Y0+T+0.5))],'Gap for the brush holder',RIM-FHOLD+1,'remove')
+top(FTRAY,'In front of the tray',[r((TX0-FGAP,Y0-1),(CX1+FGAP,Y0+T+0.5))],'Gap for the tray',RIM-FTRAY+1,'remove')
 for k,(a,b) in enumerate(TAB):     # hanging tabs, with a rib in line with the bucket's end wall
     ex(sketch(plane('Right',a,'Tab %d side'%(k+1)),'Tab %d profile'%(k+1),[poly([(Y1,ZR-4),(Y1,ZW),(Y1-TABT,ZW),(Y1-TABT,ZR),(Y1-T,ZR-1.6),(Y1-T,ZR-4)])]),'Hanging tab %d'%(k+1),b-a,'add')
     ex(sketch(plane('Right',(X0,X1-T)[k],'Rib %d side'%(k+1)),'Rib %d profile'%(k+1),[poly([(Y1-1,ZR-1),(Y1-1,ZW-2),(Y1-6,ZW-2),(Y1-18,ZR+25),(Y1-18,ZR-1)])]),'Tab rib %d'%(k+1),T,'add')
 pw=plane('Front',-(Y1-TABT-1),'In front of the tabs')     # Front plane normal is -Y; sketch x = world x, y = world z
 ex(sketch(pw,'Hanging windows',[r((px-PEGW/2-0.4,WINZ0),(px+PEGW/2+0.4,WINZ1)) for px in PEGX]),'Windows that hang on the pegs',TABT+2,'remove',opp=True)
 for k,v in (('brush_len',BR_L),('brush_w',BR_W),('brush_h',BR_H)): add({'tool':'set_variable','args':{'name':k,'expr':str(v)}})
-ex(sketch(plane('Front',-398,'Finger ledge end'),'Finger ledge profile',[poly([(X0+T-0.5,ZR),(X0+T+10,ZR),(X0+T+10,ZR-2),(X0+T-0.5,ZR-12.5)])]),'Finger ledge to lift the bucket',28,'add',opp=True)
+ex(sketch(plane('Front',-398,'Finger ledge end'),'Finger ledge profile',[poly([(X0+T-0.5,RIM),(X0+T+10,RIM),(X0+T+10,RIM-2),(X0+T-0.5,RIM-12.5)])]),'Finger ledge to lift the bucket',28,'add',opp=True)
 ex(sketch(plane('Right',X0-1,'Front face'),'Level slots',[r((y-1.5,240),(y+1.5,350)) for y in (408,420,432)]),'Slots to see how full it is',T+2,'remove')
 # mount: plate, beam for the brush holder, hinge cheeks. Prints on its back, so everything grows from the plate at 45 deg or steeper
 MOUNT=top(ZC0,'Plate footprint',[r((X0,YC),(X1,RAIL_FACE))],'Mount plate',ZC1-ZC0,'new')
