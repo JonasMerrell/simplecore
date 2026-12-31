@@ -98,15 +98,28 @@ CFL=0.6                      # the side walls lean out this much over their heig
 CY1=409.0                    # inner face of the wall on the hinge side; the bed side is open
 CX0,CX1=CUPX-13.7,CUPX+13.7  # outside of the cup's walls
 TF=TT-CUPD                   # cup floor
-# --- silicone wiper: a strip clamped to the bed-side end of the knock-off wall. The nozzle runs over it on its way back ---
-STRIP_T=2.0                  # sheet thickness
-STRIP_UP=0.5                 # top edge this far above the nozzle tip. Push the strip up or down before tightening
-WY0,WY1=393.7,407.7          # strip and clamp, y. The nozzle passes at y 398 to 399
-WZ0=386.0                    # clamp underside
-SZ0=391.6                    # bottom of the strip, above the screws' heads
-WSZ=388.8                    # screw height
-WSY=(396.7,404.7)            # M3x8 screws into 2.5 mm holes in the wall
-CLT=3.6                      # clamp thickness behind the strip
+# --- PTFE wiper (Jonas, 2026-12-31, instead of silicone sheet): a piece of 4x3 bowden tube lies across the nozzle's way
+# from the tray to the knock-off wall. It's held at one end only, so it gives; it slopes up toward the bed, so its holder
+# stays low enough for the toolhead ---
+TOD,TID=4.0,3.0              # tube. 4x2 fits too, but is stiffer
+TUBE_UP=0.3                  # top of the tube this far above the nozzle tip, where the nozzle crosses it
+TNY=401.0                    # and it crosses there: y at firmware X1 (x_purge)
+TTILT=10.0                   # slope, degrees
+TXC=202.2                    # tube centre, x
+TY1,TY2,TY3=399.5,410.0,420.0   # free end, mouth of the holder, bottom of the hole
+THOLE=4.1                    # hole for it: push fit
+WY0,WY1=TY2-4.0,TY3+3.6      # holder, y. In front of the mouth only the part below the tube
+WXF=198.5                    # holder's front face, 2 mm behind the cup
+WZ0,WZ1=384.0,NOZZLE_Z       # holder, z: its top is level with the nozzle tip; the nozzle never gets there (y 402 at X0)
+WZL=395.0                    # its top in front of the mouth: 1.4 under the tube, which bends down there
+WSZ=389.5                    # screw height
+WSY=(411.0,419.0)            # M3x8 screws into 2.5 mm holes in the wall
+WUP,WDOWN=1.0,1.0            # height adjustment
+def tz(y,off=0.0):           # z of the tube's axis (or a line parallel to it) at y
+    c=math.cos(math.radians(TTILT)); return NOZZLE_Z+TUBE_UP-TOD/2/c-(y-TNY)*math.tan(math.radians(TTILT))+off/c
+assert tz(TY2,-TOD/2)-WZL>=1.0, 'no room for the tube to bend'
+assert tz(TY2,THOLE/2)+1.0<=WZ1, 'too little plastic over the tube'
+assert tz(TY1,TOD/2)<=NOZZLE_Z+0.8, 'free end too high for the Beacon'
 S=[]; add=S.append
 def poly(pts): return {'type':'polyline','closed':True,'points':[[round(a,3),round(b,3)] for a,b in pts]}
 def r(a,b): return {'type':'rect','corner1':[round(a[0],3),round(a[1],3)],'corner2':[round(b[0],3),round(b[1],3)]}
@@ -167,7 +180,7 @@ def export_only(part,steps):
     add({'tool':'printability','args':{}})
     for f in ('step','stl'): add({'tool':'export','args':{'format':f,'path':'purge-%s.%s'%(part,f)}})
     json.dump(S,open('run-%s.json'%part,'w'),indent=0); sys.exit()
-ex(sketch(plane('Right',CK[1][0]-0.5,'Knock-off wall face'),'Wiper screw holes',[{'type':'circle','center':[y,WSZ],'radius':1.25} for y in WSY]),'2.5 mm holes, the wiper clamp screws cut their own thread',CK[1][1]-CK[1][0]+1,'remove')
+ex(sketch(plane('Right',CK[1][0]-0.5,'Knock-off wall face'),'Wiper screw holes',[{'type':'circle','center':[y,WSZ],'radius':1.25} for y in WSY]),'2.5 mm holes, the wiper holder screws cut their own thread',CK[1][1]-CK[1][0]+1,'remove')
 HOLDER=ex(sketch(plane('Right',HX0,'Brush holder side'),'Brush holder profile',[poly([(Y0,TB),(YT1,TB),(YT1,HB-2),(YT1+2,HB),(BY1+W,HB),(BY1+W,BTOP),(Y0,BTOP)])]),'Brush holder',HX1-HX0,'new')
 ex(sketch(plane('Front',-Y0+1,'In front of the tongue'),'Height slots',[r((x-1.7,SCZ-UP-1.7),(x+1.7,SCZ+DOWN+1.7)) for x in HSX]),'Slots for the brush height',YT1-Y0+1.05,'remove',opp=True)
 top(BZ,'Brush pocket',[r((BX0,BY0),(BX1,BY1))],'Pocket for the silicone brush',POCKET+1,'remove')
@@ -194,13 +207,20 @@ tb=plane('Front',-TABY1,'Tab back face')
 ex(sketch(tb,'Tab slots',[r((x-1.7,TSZ-TUP-1.7),(x+1.7,TSZ+TDOWN+1.7)) for x in TSX]),'Slots for the tray height',TABY1-TABY0+0.05,'remove')
 ex(sketch(tb,'Tab nut channels',[r((x-NUTW/2,TT),(x+NUTW/2,TSZ+TDOWN+4)) for x in TSX]),'M3 nut channels',2.6,'remove')
 top(TF-7,'Ballast pockets',[hexa(x,NUTY,10.1) for x in NUTC],'Pockets for two M6 nuts, from below',7-1.2,'remove')
-# wiper clamp, and the silicone strip (for reference, not printed)
-WX=CK[1][0]                  # wall face the clamp sits on
-CLAMP=top(WZ0,'Wiper clamp footprint',[r((WX-STRIP_T-CLT,WY0),(WX,WY1))],'Purge wiper clamp',KNOCK-WZ0,'new')
-top(SZ0,'Strip seat',[r((WX-STRIP_T+0.3,WY0-1),(WX+1,WY1+1))],'Seat for the strip, 0.3 shallower than it so it gets squeezed',KNOCK-SZ0+1,'remove')
-ex(sketch(plane('Front',-WY1-1,'Clamp end'),'Slope',[poly([(WX-STRIP_T-CLT-1,KNOCK-3.6),(WX-STRIP_T-CLT-1,KNOCK+1),(WX-STRIP_T-CLT+3.6,KNOCK+1)])]),'Sloped top, so nothing sits on it',WY1-WY0+2,'remove')
-ex(sketch(plane('Right',WX-STRIP_T-CLT-1,'Clamp face'),'Clamp screw holes',[{'type':'circle','center':[y,WSZ],'radius':1.7} for y in WSY]),'M3 clearance holes',STRIP_T+CLT+2,'remove')
-STRIP=top(SZ0,'Strip footprint',[r((WX-STRIP_T,WY0),(WX,WY1))],'Silicone wiper strip',NOZZLE_Z+STRIP_UP-SZ0,'new')
+# wiper: holder, and the tube (for reference, bought)
+WX=CK[1][0]                  # wall face the holder sits on
+CLAMP=ex(sketch(plane('Right',WXF,'Wiper holder front'),'Wiper holder profile',[poly([(WY0,WZ0),(WY1,WZ0),(WY1,WZ1-1.5),(WY1-1.5,WZ1),(TY2,WZ1),(TY2,WZL),(WY0,WZL)])]),'PTFE wiper holder',WX-WXF,'new')
+def rod(rad,y0,y1,name,op):
+    """Cylinder along the tube's sloping axis."""
+    t=math.radians(TTILT); n=lambda y,o: (y+o*math.sin(t),tz(y)+o*math.cos(t))
+    c=sketch(plane('Right',TXC,name+' plane'),name+' section',[poly([n(y0,0),n(y0,rad),n(y1,rad),n(y1,0)])])
+    return feat('revolve',name,{'profiles':[{'sketch':c}],'axis':{'kind':'sketch_curve','sketch':c,'curve':8},'angle':'360','op':op})
+rod(THOLE/2,TY2-3,TY3,'Hole for the tube','remove')
+ws=plane('Right',WXF-0.5,'In front of the wiper holder')
+ex(sketch(ws,'Wiper slots',[r((y-1.7,WSZ-WUP-1.7),(y+1.7,WSZ+WDOWN+1.7)) for y in WSY]),'Slots for the tube height',WX-WXF+1,'remove')
+ex(sketch(ws,'Wiper screw head slots',[r((y-3.1,WSZ-WUP-3.1),(y+3.1,WSZ+WDOWN+3.1)) for y in WSY]),'Room for the screw heads',4.5,'remove')
+STRIP=rod(TOD/2,TY1,TY3,'PTFE wiper tube','new')
+rod(TID/2,TY1-1,TY3+1,'Tube bore','remove')
 # the brush itself, for reference (not printed)
 BRUSH=top(BZ,'Brush footprint',[r((BX0+0.2,BY0+0.2),(BX1-0.2,BY1-0.2))],BNAME+' (bought)','brush_h','new')
 # print orientations: bucket and mount on floor / rail face, the tray on its flat underside, the others standing on their front end
@@ -209,15 +229,15 @@ if ONLY=='mount': export_only('mount',[{'mode':'rotate','axis':{'kind':'axis','a
 if ONLY=='holder': export_only('holder',[{'mode':'rotate','axis':{'kind':'axis','axis':1},'angle':'-90'}]+T3(BTOP,-Y0,-HX0))
 if ONLY=='arm': export_only('arm',[{'mode':'rotate','axis':{'kind':'axis','axis':1},'angle':'-90'}]+T3(HZ+10.5,-HY+4,-AX0))
 if ONLY=='tray': export_only('tray',T3(-TX0,-TY0,6.4-TF))
-if ONLY=='wiper': export_only('wiper',[{'mode':'rotate','axis':{'kind':'axis','axis':1},'angle':'-90'}]+T3(KNOCK,-WY0,-(WX-STRIP_T-CLT)))
+if ONLY=='wiper': export_only('wiper',[{'mode':'rotate','axis':{'kind':'axis','axis':1},'angle':'-90'}]+T3(WZ1,-WY0,-WXF))
 add({'tool':'set_part','args':{'body':[BODY,0],'name':'Purge bucket','color':[232,120,32]}})
 add({'tool':'set_part','args':{'body':[HOLDER,0],'name':'Purge brush holder','color':[60,120,190]}})
 add({'tool':'set_part','args':{'body':[ARM,0],'name':'Purge tray arm','color':[70,150,90]}})
 add({'tool':'set_part','args':{'body':[TRAY,0],'name':'Purge drop tray','color':[60,120,190]}})
 add({'tool':'set_part','args':{'body':[BRUSH,0],'name':BNAME,'color':[200,60,50]}})
 add({'tool':'set_part','args':{'body':[MOUNT,0],'name':'Purge station mount','color':[150,150,158]}})
-add({'tool':'set_part','args':{'body':[CLAMP,0],'name':'Purge wiper clamp','color':[70,150,90]}})
-add({'tool':'set_part','args':{'body':[STRIP,0],'name':'Silicone wiper strip (cut from sheet)','color':[200,60,50]}})
+add({'tool':'set_part','args':{'body':[CLAMP,0],'name':'Purge wiper holder','color':[70,150,90]}})
+add({'tool':'set_part','args':{'body':[STRIP,0],'name':'PTFE wiper tube (4x3 bowden, 21 mm)','color':[240,240,235]}})
 add({'tool':'describe','args':{}})
 add({'tool':'render','args':{'path':'bucket.png','width':1200,'height':900,'direction':[-1,-0.8,0.7]}})
 add({'tool':'render','args':{'path':'bucket-back.png','width':1200,'height':900,'direction':[0.6,1,0.6]}})
