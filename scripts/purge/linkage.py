@@ -62,3 +62,15 @@ for x in XB:
         if hit>0.02: print('  bucket HITS at x %.1f, lifted %.1f, pulled %d: %.2f mm2'%(x,dz,-dy,hit)); break
         if dy<=-8 or 110<x<211: best=min(best,(round(g.distance(st),2),round(x,1),dz,-dy))
 print('bucket removal: smallest gap (mm, x, lifted, pulled)',best)
+# the two M5 screws from the bed side with everything fitted: free radius round each screw's axis, all the way in
+KX,ZS,YH=(131.0,201.4),411.0,446.0
+for kx in KX:
+    xs=[round(kx-9+.1*i,2) for i in range(181)]; q={n:slices(n,xs) for n in ('arm','tray','bucket','mount','holder','wiper','strip')}
+    for a in (0,37,43):
+        free=99
+        for x in xs:
+            if abs(x-kx)>=free: continue
+            g=unary_union([q[n][x] for n in ('bucket','mount','wiper','strip')]+[rot(q[n][x],a) for n in ('arm','tray')]+[shapely.affinity.translate(q['holder'][x],0,1.2)])
+            d=g.distance(shapely.LineString([(300,ZS),(YH,ZS)])) if not g.is_empty else 99
+            free=min(free,math.hypot(x-kx,d))
+        print('screw at x %.1f, tray at %d deg: free radius %.2f (cap head 4.25, button head 4.75)'%(kx,a,free))
