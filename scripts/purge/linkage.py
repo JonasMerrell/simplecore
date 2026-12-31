@@ -63,9 +63,9 @@ for x in XB:
         if dy<=-8 or 110<x<211: best=min(best,(round(g.distance(st),2),round(x,1),dz,-dy))
 print('bucket removal: smallest gap (mm, x, lifted, pulled)',best)
 # the two M5 screws from the bed side with everything fitted: free radius round each screw's axis, all the way in
-KX,ZS,YH=(131.0,201.4),411.0,446.0
+KX,ZS,YH=(155.0,229.5),411.0,446.0
 for kx in KX:
-    xs=[round(kx-9+.1*i,2) for i in range(181)]; q={n:slices(n,xs) for n in ('arm','tray','bucket','mount','holder','wiper','strip')}
+    xs=[round(kx-9+.05+.1*i,2) for i in range(180)]; q={n:slices(n,xs) for n in ('arm','tray','bucket','mount','holder','wiper','strip')}
     for a in (0,37,43):
         free=99
         for x in xs:

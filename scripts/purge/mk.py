@@ -17,10 +17,9 @@ NOZZLE_Z=401.76
 ZC0,ZC1=401.0,421.0
 YC=450.5                     # plate front face = bucket back face
 ZS=411.0                     # screw height = rail slot centre
-KX=(131.0,201.4)             # M5 screws (v2, Jonas 2026-12-31: both reachable from the bed with everything fitted, bucket too).
-                             # The first is above the brush beam; the second is under the lever, between the tray's end
-                             # (x 196.5) and the knock-off wall (x 206). linkage.py checks the way in
-KHEAD=5.2                    # radius kept clear in front of the screws. Second one: a cap head (8.5) passes the tray, a button head (9.5) barely
+KX=(155.0,229.5)             # M5 screws (v2, Jonas 2026-12-31): both reachable from the bed with everything fitted, bucket too. The first is
+                             # between the brush beam and the front cheek, the second on the plate's end, past the bucket's rear tab
+PX1=236.0                    # rear end of the plate
 PEGX=(104.0,217.0)           # peg centres, outside the brush and the tray
 PEGW=5.0                     # peg width
 PEGL=7.0                     # peg reach from the plate
@@ -158,7 +157,7 @@ for k,v in (('brush_len',BR_L),('brush_w',BR_W),('brush_h',BR_H)): add({'tool':'
 ex(sketch(plane('Front',-398,'Finger ledge end'),'Finger ledge profile',[poly([(X0+T-0.5,RIM),(X0+T+10,RIM),(X0+T+10,RIM-2),(X0+T-0.5,RIM-12.5)])]),'Finger ledge to lift the bucket',28,'add',opp=True)
 ex(sketch(plane('Right',X0-1,'Front face'),'Level slots',[r((y-1.5,240),(y+1.5,350)) for y in (408,420,432)]),'Slots to see how full it is',T+2,'remove')
 # mount: plate, beam for the brush holder, hinge cheeks. Prints on its back, so everything grows from the plate at 45 deg or steeper
-MOUNT=top(ZC0,'Plate footprint',[r((X0,YC),(X1,RAIL_FACE))],'Mount plate',ZC1-ZC0,'new')
+MOUNT=top(ZC0,'Plate footprint',[r((X0,YC),(PX1,RAIL_FACE))],'Mount plate',ZC1-ZC0,'new')
 G=ZC0+0.2
 ex(sketch(plane('Right',BMX[0],'Beam side'),'Beam profile',[poly([(YC+1,G),(YC,G),(YC-(G-BMZ0),BMZ0),(YB,BMZ0),(YB,BMZ1),(428,BMZ1),(YC,BMZ1+YC-428),(YC+1,BMZ1+YC-428)])]),'Brush beam',BMX[1]-BMX[0],'add')
 HTOP=[(YC,ZC1-0.2),(YC-2,ZW),(HY,ZW),(HY-HR,HZ)]
@@ -167,8 +166,6 @@ ex(sketch(plane('Right',CK[1][0],'Cheek 2 side'),'Cheek 2 profile',[poly([(YC+1,
 ex(sketch(plane('Right',CK[0][0]-1,'Hinge side'),'Hinge hole',[{'type':'circle','center':[HY,HZ],'radius':1.6}]),'Hinge hole for an M3x50',CK[1][1]-CK[0][0]+1.5,'remove')
 ex(sketch(plane('Front',-YB+0.05,'Beam front face'),'Holder screw holes',[{'type':'circle','center':[x,SCZ],'radius':1.7} for x in HSX]),'M3 holes for the brush holder',11,'remove',opp=True)
 ex(sketch(plane('Top',BMZ1+0.5,'Beam top'),'Nut slots',[r((x-NUTW/2,YB+3),(x+NUTW/2,YB+5.7)) for x in HSX]),'Slots the M3 nuts drop into',BMZ1+0.5-SCZ+3.3,'remove',opp=True)
-for i,(kx,l) in enumerate(zip(KX,(8,30))):    # the way in for the screw: a scoop out of the beam's slope, a groove 0.6 deep in the rear cheek
-    ex(sketch(plane('Front',-YC,'Screw way %d'%(i+1)),'Way in for screw %d'%(i+1),[{'type':'circle','center':[kx,ZS],'radius':KHEAD}]),'Way in for screw %d'%(i+1),l,'remove')
 for i,px in enumerate(PEGX):
     pr=plane('Right',px-PEGW/2,'Peg %d side'%(i+1))  # Right plane: sketch x = world y, y = world z
     ex(sketch(pr,'Peg %d profile'%(i+1),[{'type':'polyline','closed':True,'points':[[YC+0.5,PEGZ0],[YC-PEGL,PEGZ0],[YC-PEGL,PEGZ1+PEGL],[YC+0.5,PEGZ1-0.5]]}]),'Peg %d (top slopes 45 deg toward the rail)'%(i+1),PEGW,'add')
