@@ -6,7 +6,7 @@ import json,math,sys,copy
 KEEP={'Toolhead <1>','Purge bucket <1>'}
 LOW=('Probe mount','Beacon','LSD Air','Part cooling duct','Carriage fan plate')
 NOZZLE0=(155.99,293.30)      # nozzle x, y in the model with the gantry slider at 0 and the pose x -836.3
-AT={'purge':(180.0,401.0,3.0),'drop':(214.8,400.6,47.0),'brush':(130.8,398.0,47.0)}   # nozzle x, y, tray angle
+AT={'purge':(182.8,401.0,6.0),'drop':(218.0,398.5,37.0),'brush':(130.8,398.0,37.0)}   # nozzle x, y, tray angle
 HY,HZ=427.5,419.5            # tray hinge
 d=json.load(open(sys.argv[1])); A=d['assemblies']
 pi=[i for i,a in enumerate(A) if a['name']=='Printer'][0]; P=A[pi]
