@@ -26,7 +26,9 @@ PEGL=7.0                     # peg reach from the plate
 PEGZ0,PEGZ1=403.0,411.0      # peg underside, and top where it meets the plate; the top rises 45 deg away from the rail
 # --- bucket: lift 3, pull toward the bed (lowered), and it slides out from under the station ---
 X0,X1=97.5,223.5             # along the gap, front to back. The front-left Z idler mount ends at x 95.1
-Y0=389.5                     # bed-side wall (6.7 off the bed edge)
+Y0=389.5                     # front face of the brush holder (6.7 off the bed edge)
+YF=BED_EDGE+1.5              # bed-side wall of the bucket, outside. It runs in front of the brush holder and the tray, so it
+TFW=2.2                      # needs no cutouts for them (Jonas, 2027-01-01). Thickness: 4 lines; leaves 1.5 to the tray too
 Y1=YC
 ZB,ZR=215.0,360.0            # underside, rim. Underside is above the bed's top at the END_PRINT height (z 186.8)
 T=2.4                        # walls and floor
@@ -77,7 +79,8 @@ HY,HZ=427.5,419.5            # hinge (M3x50 screw). Clear of the Beacon mount at
 HR=3.2                       # hinge boss radius
 REACH=float(sys.argv[2]) if len(sys.argv)>2 else 0.0   # nose this much further toward the bed, if the plate stops short of y 427
 TX0,TX1=168.5,192.5          # tray
-TY0=388.0                    # tray front edge, over the bucket's bed-side wall
+TY0=388.0                    # tray front edge, just behind the bucket's bed-side wall
+assert TY0-YF-TFW>=1.2, 'tray would rub on the bucket'
 TT=NOZZLE_Z-0.6              # tray top when fully up
 LEGY0,LEGY1=HY-3.1,HY+1.3    # arm's leg; its front must stay behind the Beacon mount's reach (y 421 at X0)
 LEGZ=404.0                   # bottom of the leg
@@ -88,9 +91,6 @@ NUTC=(175.0,186.0); NUTY=396.8   # two M6 nuts as ballast, in the underside; the
 CK=((164.0,168.0),(206.0,210.0)) # hinge cheeks on the back wall
 AX0,AX1=168.4,205.6          # arm, between the cheeks
 KNOCK=399.5                  # the rear cheek runs forward as a wall up to here: it knocks the blob off the nozzle
-FGAP=1.5                     # the bed-side wall steps down this far beside the brush holder and the tray
-FHOLD=TB-DOWN-3-1.0          # its height under the brush holder at its lowest, with 3 of lift to take the bucket out
-FTRAY=377.0                  # its height in front of the tray, which swings back and down from there
 # --- cup in the tray (Jonas, 2026-12-29, after Bambu): the filament piles up in it, well below the nozzle. X stands
 # still while purging; the tray only tips to drop the blob ---
 CUPX=182.8                   # middle of the cup = the purge spot as jogged to (firmware Y185.7)
@@ -142,12 +142,11 @@ def csk(x,z,y,t):
     c=sketch(plane('Right',x,'Screw plane'),'Screw profile',[poly([(y-0.5,z),(y-0.5,z+3.3),(y+0.2,z+3.3),(y+1.7,z+1.7),(y+t+0.5,z+1.7),(y+t+0.5,z)])])
     feat('revolve','Countersunk M3 hole',{'profiles':[{'sketch':c}],'axis':{'kind':'sketch_curve','sketch':c,'curve':12},'angle':'360','op':'remove'})
 # bucket
-BODY=top(ZB,'Bucket footprint',[r((X0,Y0),(X1,Y1))],'Bucket body',RIM-ZB,'new')
-top(ZB+T,'Cavity',[r((X0+T,Y0+T),(X1-T,Y1-T))],'Cavity',RIM-ZB-T,'remove')
-feat('fillet','Outer corners',{'edges':[{'kind':'edge','point':[X0,Y0,(ZB+ZR)/2]},{'kind':'edge','point':[X1,Y0,(ZB+ZR)/2]}],'radius':'4'})
+BODY=top(ZB,'Bucket footprint',[r((X0,YF),(X1,Y1))],'Bucket body',RIM-ZB,'new')
+top(ZB+T,'Cavity',[r((X0+T,YF+TFW),(X1-T,Y1-T))],'Cavity',RIM-ZB-T,'remove')
+feat('fillet','Outer corners',{'edges':[{'kind':'edge','point':[X0,YF,(ZB+ZR)/2]},{'kind':'edge','point':[X1,YF,(ZB+ZR)/2]}],'radius':'4'})
 top(ZR,'Back wall above the rim',[r((X0+T,Y1-T-1),(X1-T,Y1+1))],'Low back wall',RIM-ZR+1,'remove')
-top(FHOLD,'Under the brush holder',[r((HX0-FGAP,Y0-1),(HX1+FGAP,Y0+T+0.5))],'Gap for the brush holder',RIM-FHOLD+1,'remove')
-top(FTRAY,'In front of the tray',[r((TX0-FGAP,Y0-1),(CX1+FGAP,Y0+T+0.5))],'Gap for the tray',RIM-FTRAY+1,'remove')
+feat('chamfer','Build plate edge',{'edges':[{'kind':'edge','point':p} for p in ([X0,420,ZB],[X1,420,ZB],[160,YF,ZB],[160,Y1,ZB],[X0+4-4*.70711,YF+4-4*.70711,ZB],[X1-4+4*.70711,YF+4-4*.70711,ZB])],'distance':'0.5'})
 for k,(a,b) in enumerate(TAB):     # hanging tabs, with a rib in line with the bucket's end wall
     ex(sketch(plane('Right',a,'Tab %d side'%(k+1)),'Tab %d profile'%(k+1),[poly([(Y1,ZR-4),(Y1,ZW),(Y1-TABT,ZW),(Y1-TABT,ZR),(Y1-T,ZR-1.6),(Y1-T,ZR-4)])]),'Hanging tab %d'%(k+1),b-a,'add')
     ex(sketch(plane('Right',(X0,X1-T)[k],'Rib %d side'%(k+1)),'Rib %d profile'%(k+1),[poly([(Y1-1,ZR-1),(Y1-1,ZW-2),(Y1-6,ZW-2),(Y1-18,ZR+25),(Y1-18,ZR-1)])]),'Tab rib %d'%(k+1),T,'add')
@@ -226,7 +225,7 @@ rod(TID/2,TY1-1,TY3+1,'Tube bore','remove')
 # the brush itself, for reference (not printed)
 BRUSH=top(BZ,'Brush footprint',[r((BX0+0.2,BY0+0.2),(BX1-0.2,BY1-0.2))],BNAME+' (bought)','brush_h','new')
 # print orientations: bucket and mount on floor / rail face, the tray on its flat underside, the others standing on their front end
-if ONLY=='bucket': export_only('bucket',T3(-X0,-Y0,-ZB))
+if ONLY=='bucket': export_only('bucket',T3(-X0,-YF,-ZB))
 if ONLY=='mount': export_only('mount',[{'mode':'rotate','axis':{'kind':'axis','axis':0},'angle':'-90'}]+T3(-X0,-BMZ0,RAIL_FACE))
 if ONLY=='holder': export_only('holder',[{'mode':'rotate','axis':{'kind':'axis','axis':1},'angle':'-90'}]+T3(BTOP,-Y0,-HX0))
 if ONLY=='arm': export_only('arm',[{'mode':'rotate','axis':{'kind':'axis','axis':1},'angle':'-90'}]+T3(HZ+10.5,-HY+4,-AX0))
